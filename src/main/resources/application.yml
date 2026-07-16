@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  # ── Virtual Threads (Java 21) ──────────────────────────────────────────────
+  # Allows Tomcat to use lightweight virtual threads for every request,
+  # greatly improving throughput for I/O-heavy WebSocket workloads.
+  threads:
+    virtual:
+      enabled: true
+
+  # ── Kafka ───────────────────────────────────────────────────────────────────
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all                    # wait for all replicas to acknowledge
+      retries: 3
+    consumer:
+      group-id: matchmaking-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      enable-auto-commit: false    # we commit manually after storing to Redis
+    listener:
+      ack-mode: MANUAL_IMMEDIATE
+
+  # ── Redis ───────────────────────────────────────────────────────────────────
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  # ── Jackson ────────────────────────────────────────────────────────────────
+  jackson:
+    property-naming-strategy: SNAKE_CASE   # player_id, joined_at, etc.
+    default-property-inclusion: non_null
+
+  # ── Scheduling ─────────────────────────────────────────────────────────────
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+# ── Application-level matchmaking tunables ────────────────────────────────────
+matchmaking:
+  # Comma-separated list of supported regions (must match what clients send)
+  regions: asia,europe,na,sa
+  # Supported game modes
+  modes: solo
+  # Base MMR tolerance before the expanding-window kicks in
+  mmr-base-gap: 100
+  # How many extra MMR points to allow per 30 seconds of waiting
+  mmr-gap-per-30s: 10
+  # Maximum acceptable ping (ms) for either player
+  ping-limit: 100
+  # How often (ms) the matchmaking worker polls the Redis queues
+  worker-interval-ms: 3000
+
+logging:
+  level:
+    com.matchmaker: DEBUG
